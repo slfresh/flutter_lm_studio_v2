@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
-import '../config/your_config.dart';
+import '../../../config/your_config.dart';
 
 class QuickConnectionTest extends StatefulWidget {
   const QuickConnectionTest({super.key});

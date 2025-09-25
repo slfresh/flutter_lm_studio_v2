@@ -8,6 +8,7 @@ class SettingsProvider extends ChangeNotifier {
   static const String _keyStreamResponses = 'stream_responses';
   static const String _keyTemperature = 'temperature';
   static const String _keyMaxTokens = 'max_tokens';
+  static const String _keyAutoRemoveCancelled = 'auto_remove_cancelled';
   
   String _localIP = '192.168.1.100';
   String _tailscaleIP = '100.64.1.2';
@@ -15,6 +16,7 @@ class SettingsProvider extends ChangeNotifier {
   bool _streamResponses = true;
   double _temperature = 0.7;
   int _maxTokens = 1000;
+  bool _autoRemoveCancelled = false;
   
   String get localIP => _localIP;
   String get tailscaleIP => _tailscaleIP;
@@ -22,6 +24,7 @@ class SettingsProvider extends ChangeNotifier {
   bool get streamResponses => _streamResponses;
   double get temperature => _temperature;
   int get maxTokens => _maxTokens;
+  bool get autoRemoveCancelled => _autoRemoveCancelled;
   
   Future<void> loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
@@ -32,6 +35,7 @@ class SettingsProvider extends ChangeNotifier {
     _streamResponses = prefs.getBool(_keyStreamResponses) ?? true;
     _temperature = prefs.getDouble(_keyTemperature) ?? 0.7;
     _maxTokens = prefs.getInt(_keyMaxTokens) ?? 1000;
+    _autoRemoveCancelled = prefs.getBool(_keyAutoRemoveCancelled) ?? false;
     
     notifyListeners();
   }
@@ -72,6 +76,13 @@ class SettingsProvider extends ChangeNotifier {
     _maxTokens = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_keyMaxTokens, value);
+    notifyListeners();
+  }
+
+  void setAutoRemoveCancelled(bool value) async {
+    _autoRemoveCancelled = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyAutoRemoveCancelled, value);
     notifyListeners();
   }
 }

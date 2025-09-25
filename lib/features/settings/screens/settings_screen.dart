@@ -150,7 +150,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       'Model Settings',
                       style: theme.textTheme.titleLarge,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 16), // Updated
                     Consumer<ChatProvider>(
                       builder: (context, provider, _) {
                         if (provider.availableModels.isEmpty) {
@@ -166,7 +166,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           items: provider.availableModels.map((model) {
                             return DropdownMenuItem(
                               value: model,
-                              child: Text(model),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: MediaQuery.of(context).size.width * 0.55,
+                                ),
+                                child: Text(
+                                  model,
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
+                                ),
+                              ),
                             );
                           }).toList(),
                           onChanged: (value) {
@@ -190,6 +199,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               value: settings.streamResponses,
                               onChanged: (value) {
                                 settings.setStreamResponses(value);
+                              },
+                            ),
+                            SwitchListTile(
+                              title: const Text('Auto-remove cancelled partials'),
+                              subtitle: const Text('When you press Stop, remove the partial reply'),
+                              value: settings.autoRemoveCancelled,
+                              onChanged: (value) {
+                                settings.setAutoRemoveCancelled(value);
                               },
                             ),
                             ListTile(
@@ -227,8 +244,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            Wrap(
+              alignment: WrapAlignment.spaceEvenly,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 ElevatedButton.icon(
                   onPressed: _testConnection,

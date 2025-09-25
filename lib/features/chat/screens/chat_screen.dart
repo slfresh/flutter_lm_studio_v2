@@ -5,6 +5,7 @@ import '../widgets/message_input.dart';
 import '../widgets/connection_status.dart';
 import '../widgets/message_bubble.dart';
 import '../../settings/screens/settings_screen.dart';
+import 'conversation_list_screen.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -15,12 +16,25 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final ScrollController _scrollController = ScrollController();
+  bool _showScrollToBottom = false;
+  bool _autoScroll = true;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ChatProvider>().initialize();
+    });
+    _scrollController.addListener(() {
+      final position = _scrollController.position;
+      final isAtBottom = position.pixels >= (position.maxScrollExtent - 24);
+      final shouldShow = !isAtBottom;
+      if (shouldShow != _showScrollToBottom) {
+        setState(() {
+          _showScrollToBottom = shouldShow;
+        });
+      }
+      _autoScroll = isAtBottom;
     });
   }
 
@@ -34,13 +48,33 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  void _createNewChat(BuildContext context) async {
+    final provider = context.read<ChatProvider>();
+    await provider.createNewConversation();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('LM Studio Chat'),
         centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Icons.history),
+          onPressed: () => Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const ConversationListScreen(),
+            ),
+          ),
+          tooltip: 'Chat History',
+        ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: () => _createNewChat(context),
+            tooltip: 'New Chat',
+          ),
           IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () => Navigator.push(
@@ -58,6 +92,10 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       body: Consumer<ChatProvider>(
         builder: (context, provider, _) {
+          // Auto-scroll while streaming if user is near the bottom
+          if (provider.isLoading && _autoScroll) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+          }
           return Column(
             children: [
               if (provider.error != null)
@@ -75,11 +113,12 @@ class _ChatScreenState extends State<ChatScreen> {
               Expanded(
                 child: provider.messages.isEmpty
                     ? _buildEmptyState()
-                    : ListView.builder(
+                    : ListView.separated(
                         controller: _scrollController,
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
                         itemCount: provider.messages.length +
                             (provider.isLoading ? 1 : 0),
+                        physics: const ClampingScrollPhysics(),
                         itemBuilder: (context, index) {
                           if (index == provider.messages.length &&
                               provider.isLoading) {
@@ -88,18 +127,26 @@ class _ChatScreenState extends State<ChatScreen> {
 
                           final message = provider.messages[index];
                           return MessageBubble(
+                            key: ValueKey(message.id),
                             message: message,
                             onRetry: message.role == 'assistant' &&
                                     index == provider.messages.length - 1
                                 ? () => provider.retryLastMessage()
                                 : null,
+                            onRemoveIfCancelled: message.role == 'assistant' && message.isCancelled
+                                ? () => provider.removeLastAssistantIfCancelled()
+                                : null,
                           );
                         },
+                        separatorBuilder: (context, index) => const SizedBox(height: 4),
                       ),
               ),
               MessageInput(
-                onSend: (text) {
-                  provider.sendMessage(text);
+                attachments: provider.pendingMediaFiles,
+                onAttachmentsChanged: provider.setPendingMediaFiles,
+                onSend: (text, files) {
+                  provider.setPendingMediaFiles(files);
+                  provider.sendMessage(text, mediaFiles: files);
                   _scrollToBottom();
                 },
                 onCancel: provider.isLoading ? provider.cancelStreaming : null,
@@ -109,6 +156,12 @@ class _ChatScreenState extends State<ChatScreen> {
           );
         },
       ),
+      floatingActionButton: _showScrollToBottom
+          ? FloatingActionButton.small(
+              onPressed: _scrollToBottom,
+              child: const Icon(Icons.arrow_downward),
+            )
+          : null,
     );
   }
 

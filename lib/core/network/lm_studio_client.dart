@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:dio/dio.dart';
 import '../../config/your_config.dart';
 import '../models/chat_message.dart';
@@ -14,7 +13,6 @@ class LMStudioClient {
   late Dio _dio;
   final String _baseUrl;
   bool _isInitialized = false;
-  final NetworkDetector _networkDetector = NetworkDetector();
   CancelToken? _currentCancelToken;
 
   LMStudioClient._(this._baseUrl);
@@ -144,7 +142,7 @@ class LMStudioClient {
     try {
       final requestData = {
         'model': model,
-        'messages': messages.map((m) => m.toJson()).toList(),
+        'messages': await Future.wait(messages.map((m) => m.toRequestJson())),
         'temperature': temperature,
         'max_tokens': maxTokens,
         'stream': stream,
@@ -177,7 +175,7 @@ class LMStudioClient {
 
     final requestData = {
       'model': model,
-      'messages': messages.map((m) => m.toJson()).toList(),
+      'messages': await Future.wait(messages.map((m) => m.toRequestJson())),
       'temperature': temperature,
       'max_tokens': maxTokens,
       'stream': true,
